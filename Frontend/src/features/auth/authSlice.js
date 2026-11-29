@@ -16,14 +16,12 @@ const authSlice = createSlice({
     },
   },
 });
-
 export const { tokenSet, tokenCleared } = authSlice.actions;
 
 export const login = (token) => (dispatch) => {
   localStorage.setItem(TOKEN_KEY, token);
   dispatch(tokenSet(token));
 };
-
 export const logout = () => (dispatch) => {
   localStorage.removeItem(TOKEN_KEY);
   dispatch(tokenCleared());
@@ -34,3 +32,4 @@ export const selectToken = (state) => state.auth.token;
 export const selectIsLoggedIn = (state) => Boolean(state.auth.token);
 
 export default authSlice.reducer;
+

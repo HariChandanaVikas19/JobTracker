@@ -7,9 +7,12 @@ const errorHandler = require("./middleware/errorHandler");
 const app = express();
 connectDB();
 
-const port = process.env.PORT || 5000;
+const port = process.env.PORT || 5001;
 
-app.use(cors({ origin: "http://localhost:5173" })); // your Vite URL
+app.use(cors({
+  origin: [process.env.CLIENT_URL, "http://localhost:5173"],
+  credentials: true,
+}));
 app.use(express.json());
 app.use("/api/jobs", require("./routes/JobRoutes"));
 app.use("/api/users", require("./routes/userRoutes"));
