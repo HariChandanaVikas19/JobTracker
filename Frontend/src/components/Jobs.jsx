@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import BaseURL from "../Axios/AxiosInstance";
 import { useDispatch } from "react-redux";
 import { logout } from "../features/auth/authSlice";
+import SearchBar from "./SearchBar";
+import { useDebounce } from "../Hooks/useDebounce";
 
 const STATUS_STYLES = {
   Applied: "bg-cyan-100 text-cyan-800",
@@ -26,17 +28,29 @@ const Jobs = () => {
   const [error, setError] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [draftStatus, setDraftStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const debouncedSearch = useDebounce(search, 400);
 
   useEffect(() => {
+    let ignore = false; // ignore stale responses when the user keeps typing
     const fetchJobs = async () => {
       if (!localStorage.getItem("userToken")) {
         navigate("/login");
         return;
       }
       try {
-        const res = await BaseURL.get("/api/jobs");
+        const res = await BaseURL.get("/api/jobs", {
+          params: {
+            search: debouncedSearch.trim() || undefined,
+            status: statusFilter || undefined,
+          },
+        });
+        if (ignore) return;
         setJobs(Array.isArray(res.data) ? res.data : res.data.jobs ?? []);
+        setError("");
       } catch (err) {
+        if (ignore) return;
         if (err.response?.status === 401) {
           dispatch(logout());
           navigate("/login");
@@ -44,11 +58,25 @@ const Jobs = () => {
           setError(err.response?.data?.message || "Could not load jobs");
         }
       } finally {
-        setLoading(false);
+        if (!ignore) setLoading(false);
       }
     };
     fetchJobs();
-  }, [navigate, dispatch]);
+    return () => {
+      ignore = true;
+    };
+  }, [navigate, dispatch, debouncedSearch, statusFilter]);
+
+  // Frontend filtering: works even if the backend ignores search/status.
+  const term = debouncedSearch.trim().toLowerCase();
+  const visibleJobs = jobs.filter((job) => {
+    const matchesSearch =
+      !term ||
+      (job.company || "").toLowerCase().includes(term) ||
+      (job.role || "").toLowerCase().includes(term);
+    const matchesStatus = !statusFilter || job.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
 
   const removeJob = async (id) => {
     try {
@@ -91,8 +119,8 @@ const Jobs = () => {
             </h1>
             {!loading && (
               <p className="mt-1 text-sm text-gray-500">
-                {jobs.length}{" "}
-                {jobs.length === 1 ? "application" : "applications"}
+                {visibleJobs.length}{" "}
+                {visibleJobs.length === 1 ? "application" : "applications"}
               </p>
             )}
           </div>
@@ -105,6 +133,25 @@ const Jobs = () => {
           </Link>
         </div>
 
+        <div className="mb-6 flex w-full flex-col gap-3 sm:flex-row">
+          <div className="flex-1">
+            <SearchBar value={search} onChange={setSearch} />
+          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter by status"
+            className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 sm:w-56"
+          >
+            <option value="">All statuses</option>
+            {Object.entries(STATUS_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+
         {error && (
           <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
             {error}
@@ -113,19 +160,32 @@ const Jobs = () => {
 
         {loading ? (
           <p className="py-16 text-center text-gray-500">Loading...</p>
-        ) : jobs.length === 0 ? (
+        ) : visibleJobs.length === 0 ? (
           <div className="rounded-2xl border-2 border-dashed border-gray-300 bg-white px-4 py-16 text-center">
-            <p className="text-base font-medium text-gray-700">
-              No applications yet
-            </p>
-            <p className="mt-1 text-sm text-gray-500">
-              Click "Add job" to track your first one.
-            </p>
+            {debouncedSearch.trim() || statusFilter ? (
+              <>
+                <p className="text-base font-medium text-gray-700">
+                  No matching applications
+                </p>
+                <p className="mt-1 text-sm text-gray-500">
+                  Try a different search or status.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-base font-medium text-gray-700">
+                  No applications yet
+                </p>
+                <p className="mt-1 text-sm text-gray-500">
+                  Click "Add job" to track your first one.
+                </p>
+              </>
+            )}
           </div>
         ) : (
          
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {jobs.map((job) => (
+            {visibleJobs.map((job) => (
               <div
                 key={job._id}
                 className="flex flex-col rounded-2xl bg-white p-4 shadow-md
