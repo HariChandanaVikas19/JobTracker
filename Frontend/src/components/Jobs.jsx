@@ -33,7 +33,7 @@ const Jobs = () => {
   const debouncedSearch = useDebounce(search, 400);
 
   useEffect(() => {
-    let ignore = false; // ignore stale responses when the user keeps typing
+    let ignore = false;
     const fetchJobs = async () => {
       if (!localStorage.getItem("userToken")) {
         navigate("/login");
@@ -67,7 +67,7 @@ const Jobs = () => {
     };
   }, [navigate, dispatch, debouncedSearch, statusFilter]);
 
-  // Frontend filtering: works even if the backend ignores search/status.
+  
   const term = debouncedSearch.trim().toLowerCase();
   const visibleJobs = jobs.filter((job) => {
     const matchesSearch =
