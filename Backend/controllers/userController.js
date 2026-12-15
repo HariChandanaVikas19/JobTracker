@@ -8,9 +8,8 @@ const sendEmail = require("../utils/sendEmail");
 const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@!#*]).{8,}$/;
 
 const registerUser = asyncHandler(async (req, res) => {
-  console.log("register hit:", email);
   const { username, email, password } = req.body;
-
+  console.log("register hit:", email);
   if (!username || !email || !password) {
     res.status(400);
     throw new Error("All fields are mandatory!!");
