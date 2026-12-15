@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useLocation } from "react-router-dom";
 import BaseURL from "../Axios/AxiosInstance";
 import { useDispatch } from "react-redux";
 import { login } from "../features/auth/authSlice";
@@ -8,6 +8,7 @@ import { getToken } from "../utils/getToken";
 const Login = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const { state } = useLocation();
   const [userData, setUserData] = useState({
     email: "",
     password: "",
@@ -15,7 +16,8 @@ const Login = () => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const { email, password } = userData;
-     const [showPassword, setShowPassword] = useState(false); // NEW
+  const [showPassword, setShowPassword] = useState(false);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setUserData({ ...userData, [name]: value });
@@ -28,8 +30,18 @@ const Login = () => {
     try {
       const res = await BaseURL.post("/api/users/login", userData);
       dispatch(login(getToken(res.data)));
-      navigate("/");
+      navigate("/profile"); // CHANGED: was "/"
     } catch (err) {
+      if (err.response?.status === 403) {
+        // CHANGED: send a fresh OTP before opening the verify page
+        try {
+          await BaseURL.post("/api/users/resend-otp", { email });
+        } catch {
+          // ignore: the verify page has its own resend button
+        }
+        navigate("/verify-otp", { state: { email } });
+        return;
+      }
       setError(err.response?.data?.message || "Something went wrong");
     } finally {
       setLoading(false);
@@ -51,6 +63,13 @@ const Login = () => {
             Start tracking your job applications
           </p>
         </div>
+
+        {state?.verified && (
+          <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+            Email verified. Please log in.
+          </p>
+        )}
+
         <div>
           <label
             htmlFor="email"
@@ -95,7 +114,6 @@ const Login = () => {
               className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-indigo-600 focus:outline-none"
             >
               {showPassword ? (
-                // Eye-off icon
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   viewBox="0 0 24 24"
@@ -110,7 +128,6 @@ const Login = () => {
                   <line x1="1" y1="1" x2="23" y2="23" />
                 </svg>
               ) : (
-                // Eye icon
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   viewBox="0 0 24 24"
@@ -144,7 +161,7 @@ const Login = () => {
         </button>
 
         <p className="text-center text-sm text-gray-500">
-          don't have an account?{" "}
+          Don't have an account?{" "}
           <Link
             to="/signup"
             className="font-medium text-indigo-600 hover:underline"

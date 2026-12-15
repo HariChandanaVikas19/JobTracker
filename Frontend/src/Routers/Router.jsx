@@ -7,6 +7,7 @@ import AddJobForm from "../components/AddJobForm";
 import Signup from "../components/Signup";
 import Login from "../components/Login";
 import { RequireAuth, PublicOnly } from "./Guards";
+import VerifyOtp from "../components/VerifyOtp";
 
 export const jobApplicationRouter = createBrowserRouter([
   {
@@ -26,6 +27,7 @@ export const jobApplicationRouter = createBrowserRouter([
         children: [
           { path: "/login", element: <Login /> },
           { path: "/signup", element: <Signup /> },
+          { path: "/verify-otp", element: <VerifyOtp/> },
         ],
       },
 

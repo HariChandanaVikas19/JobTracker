@@ -1,13 +1,9 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import BaseURL from "../Axios/AxiosInstance";
-import { useDispatch } from "react-redux";
-import { login } from "../features/auth/authSlice";
-import { getToken } from "../utils/getToken";
 
 const Signup = () => {
   const navigate = useNavigate();
-  const dispatch = useDispatch();
   const [userData, setUserData] = useState({
     username: "",
     email: "",
@@ -29,16 +25,7 @@ const Signup = () => {
     setLoading(true);
     try {
       await BaseURL.post("/api/users/register", userData);
-      try {
-        const res = await BaseURL.post("/api/users/login", {
-          email: userData.email,
-          password: userData.password,
-        });
-        dispatch(login(getToken(res.data)));
-        navigate("/profile");
-      } catch {
-        navigate("/login");
-      }
+      navigate("/verify-otp", { state: { email: userData.email } });
     } catch (err) {
       setError(err.response?.data?.message || "Something went wrong");
     } finally {
@@ -117,7 +104,10 @@ const Signup = () => {
               onChange={handleChange}
               placeholder="••••••••"
               required
+              minLength={8}
               className={`${inputClass} pr-10`}
+              pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@!#*]).{8,}"
+              title="At least 8 characters, with one uppercase letter, one lowercase letter, one number and one special character (@ ! # *)"
             />
             <button
               type="button"
@@ -126,7 +116,7 @@ const Signup = () => {
               className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-indigo-600 focus:outline-none"
             >
               {showPassword ? (
-                // Eye-off icon 
+                // Eye-off icon
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   viewBox="0 0 24 24"
