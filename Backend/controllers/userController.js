@@ -9,7 +9,8 @@ const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@!#*]).{8,}$/;
 
 const registerUser = asyncHandler(async (req, res) => {
   const { username, email, password } = req.body;
-  console.log("register hit:", email);
+  console.log("register hit:", email); // debug: remove later
+
   if (!username || !email || !password) {
     res.status(400);
     throw new Error("All fields are mandatory!!");
@@ -49,12 +50,14 @@ const registerUser = asyncHandler(async (req, res) => {
       otpExpires,
     });
   }
-  console.log("sending email...");
+
+  console.log("sending email..."); // debug: remove later
   await sendEmail(
     email,
     "Verify your email",
     `Your OTP is ${otp}. It expires in 10 minutes.`,
   );
+  console.log("email sent"); // debug: remove later
 
   res.status(201).json({ message: "OTP sent to your email", email });
 });
@@ -111,7 +114,6 @@ const resendOtp = asyncHandler(async (req, res) => {
   );
 
   res.status(200).json({ message: "New OTP sent" });
-  console.log("email sent");
 });
 
 const loginUser = asyncHandler(async (req, res) => {
@@ -123,11 +125,7 @@ const loginUser = asyncHandler(async (req, res) => {
       res.status(403);
       throw new Error("Please verify your email first");
     }
-    if (!user.isVerified) {
-      return res
-        .status(403)
-        .json({ message: "Please verify your email first" });
-    }
+
     const accessToken = jwt.sign(
       { id: user.id, username: user.username, email: user.email },
       process.env.SECRET_KEY,
