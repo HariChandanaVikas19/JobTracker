@@ -8,6 +8,7 @@ const sendEmail = require("../utils/sendEmail");
 const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@!#*]).{8,}$/;
 
 const registerUser = asyncHandler(async (req, res) => {
+  console.log("register hit:", email);
   const { username, email, password } = req.body;
 
   if (!username || !email || !password) {
@@ -49,7 +50,7 @@ const registerUser = asyncHandler(async (req, res) => {
       otpExpires,
     });
   }
-
+  console.log("sending email...");
   await sendEmail(
     email,
     "Verify your email",
@@ -111,6 +112,7 @@ const resendOtp = asyncHandler(async (req, res) => {
   );
 
   res.status(200).json({ message: "New OTP sent" });
+  console.log("email sent");
 });
 
 const loginUser = asyncHandler(async (req, res) => {
