@@ -36,16 +36,38 @@ const getJob = asyncHandler(async (req, res) => {
 
 // @desc    Get all jobs of the logged-in user
 // @route   GET /api/jobs
+// @desc    Get all jobs of the logged-in user
+// @route   GET /api/jobs
 const getAllJobs = asyncHandler(async (req, res) => {
-  const jobs = await Job.find({ user_id: req.user.id });
+  const { search, status } = req.query;
+  const query = { user_id: req.user.id };
+
+  // only allow known statuses
+  if (["Applied", "Interview", "Offer", "Rejected"].includes(status)) {
+    query.status = status;
+  }
+
+  if (typeof search === "string" && search.trim()) {
+    // escape special characters so input like "c++" doesn't break the regex
+    const safe = search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(safe, "i");
+    query.$or = [{ company: regex }, { role: regex }];
+  }
+
+  const jobs = await Job.find(query).sort({ createdAt: -1 });
   res.status(200).json(jobs);
 });
-
 // @desc    Create a job
 // @route   POST /api/jobs
 const createJob = asyncHandler(async (req, res) => {
-  const { company, role, location, package: salaryPackage, skills, status } =
-    req.body;
+  const {
+    company,
+    role,
+    location,
+    package: salaryPackage,
+    skills,
+    status,
+  } = req.body;
 
   if (!company || !role) {
     res.status(400);
@@ -71,8 +93,14 @@ const updateJob = asyncHandler(async (req, res) => {
   await findOwnedJob(req, res);
 
   // Only allowing these fields to be changed (prevents overwriting user_id etc.)
-  const { company, role, location, package: salaryPackage, skills, status } =
-    req.body;
+  const {
+    company,
+    role,
+    location,
+    package: salaryPackage,
+    skills,
+    status,
+  } = req.body;
   const updates = {
     company,
     role,
@@ -82,7 +110,7 @@ const updateJob = asyncHandler(async (req, res) => {
     status,
   };
   Object.keys(updates).forEach(
-    (key) => updates[key] === undefined && delete updates[key]
+    (key) => updates[key] === undefined && delete updates[key],
   );
 
   const updatedJob = await Job.findByIdAndUpdate(req.params.id, updates, {
