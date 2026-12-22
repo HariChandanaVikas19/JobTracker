@@ -1,0 +1,252 @@
+.landing-page {
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 86% 4%, rgb(207 250 254 / 58%), transparent 28rem),
+    #f8fbff;
+  color: #172554;
+}
+.landing-page.dark {
+  background-color: #0f172a; /* slate-900 */
+  color: #f1f5f9;            /* slate-100 */
+}
+.landing-hero {
+  position: relative;
+  isolation: isolate;
+}
+
+.landing-hero::before {
+  position: absolute;
+  z-index: -1;
+  top: 14%;
+  right: -9rem;
+  width: 20rem;
+  height: 20rem;
+  border-radius: 50%;
+  background: rgb(34 211 238 / 12%);
+  content: "";
+  filter: blur(2px);
+  animation: landing-glow 8s ease-in-out infinite alternate;
+}
+
+.landing-hero-copy {
+  animation: landing-rise 700ms both;
+}
+
+.landing-hero-copy h1 {
+  text-wrap: balance;
+}
+
+.landing-hero-copy > p {
+  animation: landing-rise 700ms 120ms both;
+}
+
+.landing-hero-copy a,
+.landing-cta a {
+  box-shadow: 0 8px 20px rgb(30 64 175 / 14%);
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+
+.landing-hero-copy a:hover,
+.landing-cta a:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgb(30 64 175 / 22%);
+}
+
+.landing-demo {
+  animation: landing-rise 800ms 160ms both;
+}
+
+.landing-demo-panel {
+  box-shadow: 0 22px 65px rgb(30 64 175 / 13%);
+  transition:
+    transform 300ms ease,
+    box-shadow 300ms ease;
+}
+
+.landing-demo:hover .landing-demo-panel {
+  transform: translateY(-4px);
+  box-shadow: 0 30px 75px rgb(30 64 175 / 18%);
+}
+
+.landing-job-card {
+  background: linear-gradient(110deg, #fff 60%, #f5fbff);
+  transition:
+    transform 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.landing-job-card:hover {
+  transform: translateX(3px);
+  border-color: #a5f3fc;
+  box-shadow: 0 8px 20px rgb(8 145 178 / 8%);
+}
+
+.landing-features,
+.landing-how,
+.landing-cta {
+  animation: landing-rise 700ms both;
+}
+
+.landing-feature-highlight {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #172554, #1d4ed8 115%);
+  box-shadow: 0 18px 40px rgb(30 64 175 / 15%);
+  transition:
+    transform 250ms ease,
+    box-shadow 250ms ease;
+}
+
+.landing-feature-highlight::after {
+  position: absolute;
+  right: -3rem;
+  bottom: -7rem;
+  width: 17rem;
+  height: 17rem;
+  border: 1px solid rgb(255 255 255 / 13%);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.5rem rgb(255 255 255 / 4%),
+    0 0 0 3rem rgb(255 255 255 / 3%);
+  content: "";
+  pointer-events: none;
+}
+
+.landing-feature-highlight:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 24px 48px rgb(30 64 175 / 22%);
+}
+
+.landing-features > div > ul li {
+  transition: transform 200ms ease;
+}
+
+.landing-features > div > ul li:hover {
+  transform: translateX(4px);
+}
+
+.landing-how ol > li > span:first-child {
+  box-shadow: 0 0 0 6px #eff6ff;
+  transition:
+    transform 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.landing-how ol > li:hover > span:first-child {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 9px #e0f2fe;
+}
+
+.landing-cta-panel {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(120deg, #1d4ed8, #2563eb 55%, #0891b2);
+  box-shadow: 0 20px 50px rgb(30 64 175 / 22%);
+}
+
+.landing-cta-panel::before {
+  position: absolute;
+  top: -10rem;
+  left: -5rem;
+  width: 24rem;
+  height: 24rem;
+  border: 1px solid rgb(255 255 255 / 13%);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2rem rgb(255 255 255 / 5%),
+    0 0 0 4rem rgb(255 255 255 / 4%);
+  content: "";
+  pointer-events: none;
+}
+
+.landing-cta-panel > * {
+  position: relative;
+}
+
+.landing-page footer {
+  background: rgb(255 255 255 / 70%);
+  transition: background-color 200ms ease;
+}
+
+.landing-features > div > ul li {
+  animation: landing-rise 600ms both;
+}
+
+.landing-features > div > ul li:nth-child(2) {
+  animation-delay: 80ms;
+}
+
+.landing-features > div > ul li:nth-child(3) {
+  animation-delay: 160ms;
+}
+
+.landing-how ol > li {
+  animation: landing-rise 650ms both;
+}
+
+.landing-how ol > li:nth-child(2) {
+  animation-delay: 100ms;
+}
+
+.landing-how ol > li:nth-child(3) {
+  animation-delay: 200ms;
+}
+
+.landing-demo-panel dl > div {
+  transition:
+    background-color 180ms ease,
+    transform 180ms ease;
+}
+
+.landing-demo-panel dl > div:hover {
+  transform: translateY(-2px);
+}
+
+.landing-job-card button {
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
+}
+
+.landing-job-card button:hover {
+  transform: translateX(2px);
+}
+
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes landing-glow {
+  from {
+    opacity: 0.55;
+    transform: translate3d(0, 0, 0) scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(-12px, 10px, 0) scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-page *,
+  .landing-page *::before,
+  .landing-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

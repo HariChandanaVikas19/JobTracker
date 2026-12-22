@@ -33,6 +33,22 @@ const jobSchema = new mongoose.Schema(
       enum: ["Applied", "Interview", "Offer", "Rejected"],
       default: "Applied",
     },
+    // position of the card inside its column (0 = top)
+    order: {
+      type: Number,
+      default: 0,
+    },
+    // every status the job has had, oldest first
+    history: [
+      {
+        _id: false,
+        status: {
+          type: String,
+          enum: ["Applied", "Interview", "Offer", "Rejected"],
+        },
+        date: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true } 
 );

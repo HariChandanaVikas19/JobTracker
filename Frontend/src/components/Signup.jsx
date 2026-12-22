@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import BaseURL from "../Axios/AxiosInstance";
+import toast from "react-hot-toast";
 
 const Signup = () => {
   const navigate = useNavigate();
@@ -11,20 +12,20 @@ const Signup = () => {
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false); // NEW
+  const [showPassword, setShowPassword] = useState(false); 
   const { username, email, password } = userData;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setUserData({ ...userData, [name]: value });
   };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
       await BaseURL.post("/api/users/register", userData);
+      toast.success('Successfully created account !!')
       navigate("/verify-otp", { state: { email: userData.email } });
     } catch (err) {
       setError(err.response?.data?.message || "Something went wrong");
@@ -34,17 +35,17 @@ const Signup = () => {
   };
 
   const inputClass =
-    "w-full rounded-lg border border-gray-300 px-3 py-1.5 text-gray-900 placeholder-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200";
+    "w-full rounded-lg border border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:placeholder-slate-500 px-3 py-1.5 text-gray-900 dark:text-slate-100 placeholder-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200";
 
   return (
     <div className="flex justify-center px-4 py-8">
       <form
         onSubmit={handleSubmit}
-        className="w-full min-h-96 max-w-md space-y-4 rounded-2xl border border-gray-200 bg-white p-6"
+        className="w-full min-h-96 max-w-md space-y-4 rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-6"
       >
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-gray-900">Create account</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Create account</h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">
             Start tracking your job applications
           </p>
         </div>
@@ -52,7 +53,7 @@ const Signup = () => {
         <div>
           <label
             htmlFor="username"
-            className="mb-1 block text-sm font-medium text-gray-700"
+            className="mb-1 block text-sm font-medium text-gray-700 dark:text-slate-300"
           >
             Username
           </label>
@@ -71,7 +72,7 @@ const Signup = () => {
         <div>
           <label
             htmlFor="email"
-            className="mb-1 block text-sm font-medium text-gray-700"
+            className="mb-1 block text-sm font-medium text-gray-700 dark:text-slate-300"
           >
             Email
           </label>
@@ -90,7 +91,7 @@ const Signup = () => {
         <div>
           <label
             htmlFor="password"
-            className="mb-1 block text-sm font-medium text-gray-700"
+            className="mb-1 block text-sm font-medium text-gray-700 dark:text-slate-300"
           >
             Password
           </label>
@@ -113,7 +114,7 @@ const Signup = () => {
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-indigo-600 focus:outline-none"
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 focus:outline-none"
             >
               {showPassword ? (
                 // Eye-off icon
@@ -151,7 +152,7 @@ const Signup = () => {
         </div>
 
         {error && (
-          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+          <p className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-600 dark:text-red-300">
             {error}
           </p>
         )}
@@ -164,11 +165,11 @@ const Signup = () => {
           {loading ? "Creating account..." : "Sign up"}
         </button>
 
-        <p className="text-center text-sm text-gray-500">
+        <p className="text-center text-sm text-gray-500 dark:text-slate-400">
           Already have an account?{" "}
           <Link
             to="/login"
-            className="font-medium text-indigo-600 hover:underline"
+            className="font-medium text-indigo-600 dark:text-indigo-300 hover:underline"
           >
             Log in
           </Link>

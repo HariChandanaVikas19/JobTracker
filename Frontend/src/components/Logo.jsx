@@ -2,8 +2,8 @@ import { Link } from "react-router-dom";
 
 export default function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-2.5">
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-700 to-cyan-600 shadow-md shadow-blue-700/25">
+    <Link to="/" className="brand-link flex items-center gap-2.5">
+      <span className="brand-mark flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-700 to-cyan-600 shadow-md shadow-blue-700/25">
         <svg
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 24 24"

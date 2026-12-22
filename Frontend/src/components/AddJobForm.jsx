@@ -22,9 +22,9 @@ const TOKEN_KEY = "userToken";
 const inputClass =
   "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 " +
   "placeholder-gray-400 shadow-sm transition focus:border-cyan-600 focus:outline-none " +
-  "focus:ring-2 focus:ring-cyan-200";
+  "focus:ring-2 focus:ring-cyan-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500";
 
-const labelClass = "mb-1 block text-sm font-medium text-gray-700";
+const labelClass = "mb-1 block text-sm font-medium text-gray-700 dark:text-slate-300";
 
 const AddJobForm = () => {
   const navigate = useNavigate();
@@ -93,12 +93,12 @@ const AddJobForm = () => {
 
   return (
     <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-3 py-6 sm:px-6 sm:py-10 lg:px-8">
-      <div className="w-full max-w-md rounded-2xl bg-gray-100 p-2 sm:max-w-xl sm:rounded-3xl sm:p-4 md:max-w-2xl lg:max-w-3xl">
+      <div className="w-full max-w-md rounded-2xl bg-gray-100 p-2 dark:bg-slate-800/60 sm:max-w-xl sm:rounded-3xl sm:p-4 md:max-w-2xl lg:max-w-3xl">
         <form
           onSubmit={handleSubmit}
-          className="w-full space-y-4 rounded-xl bg-white p-4 shadow-lg sm:space-y-5 sm:rounded-2xl sm:p-6 lg:p-8"
+          className="w-full space-y-4 rounded-xl bg-white p-4 shadow-lg dark:bg-slate-800 sm:space-y-5 sm:rounded-2xl sm:p-6 lg:p-8"
         >
-          <h2 className="text-lg font-semibold text-blue-700 sm:text-xl lg:text-2xl">
+          <h2 className="text-lg font-semibold text-blue-700 dark:text-cyan-300 sm:text-xl lg:text-2xl">
             Add job application
           </h2>
 
@@ -171,18 +171,18 @@ const AddJobForm = () => {
             <label htmlFor="skills" className={labelClass}>
               Skills
             </label>
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-300 bg-white px-2 py-2 shadow-sm transition focus-within:border-cyan-600 focus-within:ring-2 focus-within:ring-cyan-200">
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-300 bg-white px-2 py-2 shadow-sm transition focus-within:border-cyan-600 focus-within:ring-2 focus-within:ring-cyan-200 dark:border-slate-600 dark:bg-slate-900">
               {skills.map((skill) => (
                 <span
                   key={skill}
-                  className="inline-flex max-w-full items-center gap-1 rounded-full bg-cyan-100 px-3 py-1 text-xs font-medium text-blue-700 sm:text-sm"
+                  className="inline-flex max-w-full items-center gap-1 rounded-full bg-cyan-100 px-3 py-1 text-xs font-medium text-blue-700 dark:bg-cyan-900/50 dark:text-cyan-200 sm:text-sm"
                 >
                   <span className="break-all">{skill}</span>
                   <button
                     type="button"
                     onClick={() => removeSkill(skill)}
                     aria-label={`Remove ${skill}`}
-                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-blue-700 transition hover:bg-cyan-200 hover:text-blue-900"
+                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-blue-700 transition hover:bg-cyan-200 hover:text-blue-900 dark:text-cyan-200 dark:hover:bg-cyan-800 dark:hover:text-white"
                   >
                     &times;
                   </button>
@@ -200,10 +200,10 @@ const AddJobForm = () => {
                     ? "Type a skill and press Enter"
                     : "Add more..."
                 }
-                className="min-w-[6rem] flex-1 border-none bg-transparent px-1 py-1 text-sm text-gray-900 placeholder-gray-400 focus:outline-none sm:min-w-[8rem]"
+                className="min-w-[6rem] flex-1 border-none bg-transparent px-1 py-1 text-sm text-gray-900 placeholder-gray-400 dark:text-slate-100 dark:placeholder-slate-500 focus:outline-none sm:min-w-[8rem]"
               />
             </div>
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">
               Press Enter to add a skill, click × to remove it.
             </p>
           </div>
@@ -228,7 +228,7 @@ const AddJobForm = () => {
           </div>
 
           {error && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-900/30 dark:text-red-300">
               {error}
             </p>
           )}

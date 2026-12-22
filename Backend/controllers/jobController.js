@@ -26,7 +26,26 @@ const findOwnedJob = async (req, res) => {
 
   return job;
 };
+const STATUSES = ["Applied", "Interview", "Offer", "Rejected"];
 
+//! Next free position at the bottom of a column
+const nextOrder = async (userId, status) => {
+  const last = await Job.findOne({ user_id: userId, status })
+    .sort({ order: -1 })
+    .select("order");
+  return last && typeof last.order === "number" ? last.order + 1 : 0;
+};
+
+//! History entries to add when a job moves to newStatus.
+//! Older jobs have no history yet, so we first record where they started.
+const historyEntries = (job, newStatus) => {
+  const entries = [];
+  if (!job.history || job.history.length === 0) {
+    entries.push({ status: job.status, date: job.createdAt || new Date() });
+  }
+  entries.push({ status: newStatus, date: new Date() });
+  return entries;
+};
 // @desc    Get a single job
 // @route   GET /api/jobs/:id
 const getJob = asyncHandler(async (req, res) => {
@@ -53,8 +72,7 @@ const getAllJobs = asyncHandler(async (req, res) => {
     const regex = new RegExp(safe, "i");
     query.$or = [{ company: regex }, { role: regex }];
   }
-
-  const jobs = await Job.find(query).sort({ createdAt: -1 });
+  const jobs = await Job.find(query).sort({ order: 1, createdAt: -1 });
   res.status(200).json(jobs);
 });
 // @desc    Create a job
@@ -74,13 +92,17 @@ const createJob = asyncHandler(async (req, res) => {
     throw new Error("Company and role are required");
   }
 
+  const startStatus = status || "Applied";
+
   const job = await Job.create({
     company,
     role,
     location,
     package: salaryPackage,
     skills,
-    status,
+    status: startStatus,
+    order: await nextOrder(req.user.id, startStatus),
+    history: [{ status: startStatus, date: new Date() }],
     user_id: req.user.id,
   });
 
@@ -90,7 +112,7 @@ const createJob = asyncHandler(async (req, res) => {
 // @desc    Update a job
 // @route   PUT /api/jobs/:id
 const updateJob = asyncHandler(async (req, res) => {
-  await findOwnedJob(req, res);
+  const existingJob = await findOwnedJob(req, res);
 
   // Only allowing these fields to be changed (prevents overwriting user_id etc.)
   const {
@@ -113,8 +135,24 @@ const updateJob = asyncHandler(async (req, res) => {
     (key) => updates[key] === undefined && delete updates[key],
   );
 
-  const updatedJob = await Job.findByIdAndUpdate(req.params.id, updates, {
-    new: true, // returning the updated document, not the old one
+  if (updates.status !== undefined && !STATUSES.includes(updates.status)) {
+    res.status(400);
+    throw new Error("Invalid status");
+  }
+
+  const update = { $set: updates };
+
+  // Status changed: record it in the history and put the card at the
+  // bottom of its new column
+  if (updates.status && updates.status !== existingJob.status) {
+    update.$set.order = await nextOrder(req.user.id, updates.status);
+    update.$push = {
+      history: { $each: historyEntries(existingJob, updates.status) },
+    };
+  }
+
+  const updatedJob = await Job.findByIdAndUpdate(req.params.id, update, {
+    new: true,
     runValidators: true,
   });
 
@@ -128,5 +166,71 @@ const deleteJob = asyncHandler(async (req, res) => {
   await job.deleteOne();
   res.status(200).json(job);
 });
+// @route   PATCH /api/jobs/reorder
+// @body    { columns: { Applied: ["id1","id2"], Interview: ["id3"] } }
+const reorderJobs = asyncHandler(async (req, res) => {
+  const { columns } = req.body || {};
 
-module.exports = { getJob, getAllJobs, createJob, updateJob, deleteJob };
+  if (!columns || typeof columns !== "object" || Array.isArray(columns)) {
+    res.status(400);
+    throw new Error("columns must be an object of status -> list of job ids");
+  }
+
+  const allIds = [];
+  for (const [status, ids] of Object.entries(columns)) {
+    if (!STATUSES.includes(status) || !Array.isArray(ids)) {
+      res.status(400);
+      throw new Error(`Invalid column "${status}"`);
+    }
+    for (const id of ids) {
+      if (typeof id !== "string" || !mongoose.Types.ObjectId.isValid(id)) {
+        res.status(400);
+        throw new Error("Invalid job id");
+      }
+      allIds.push(id);
+    }
+  }
+
+  if (new Set(allIds).size !== allIds.length) {
+    res.status(400);
+    throw new Error("A job id appears more than once");
+  }
+  if (allIds.length === 0) return res.status(200).json([]);
+
+  // only the logged-in user's jobs can be found here
+  const jobs = await Job.find({ _id: { $in: allIds }, user_id: req.user.id });
+  if (jobs.length !== allIds.length) {
+    res.status(404);
+    throw new Error("One or more jobs were not found");
+  }
+  const byId = new Map(jobs.map((job) => [String(job._id), job]));
+
+  const operations = [];
+  for (const [status, ids] of Object.entries(columns)) {
+    ids.forEach((id, index) => {
+      const job = byId.get(id);
+      const update = { $set: { status, order: index } };
+      if (job.status !== status) {
+        update.$push = { history: { $each: historyEntries(job, status) } };
+      }
+      operations.push({
+        updateOne: { filter: { _id: id, user_id: req.user.id }, update },
+      });
+    });
+  }
+
+  await Job.bulkWrite(operations);
+
+  const updatedJobs = await Job.find({ _id: { $in: allIds } });
+  res.status(200).json(updatedJobs);
+});
+
+module.exports = {
+  getJob,
+  getAllJobs,
+  createJob,
+  updateJob,
+  deleteJob,
+  reorderJobs,
+};
+

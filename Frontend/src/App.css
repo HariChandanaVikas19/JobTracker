@@ -1,7 +1,153 @@
 @import "tailwindcss";
-
+@custom-variant dark (&:where(.dark, .dark *));
 /* Fonts used by the landing page (loaded in index.html) */
 @theme {
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Figtree", ui-sans-serif, system-ui, sans-serif;
+}
+.app-shell {
+  min-height: 100vh;
+  background-image:
+    radial-gradient(ellipse at 2% 12%, rgb(34 211 238 / 8%), transparent 26rem),
+    radial-gradient(ellipse at 98% 82%, rgb(59 130 246 / 7%), transparent 28rem);
+}
+
+.app-page,
+.auth-page {
+  animation: app-enter 420ms ease-out both;
+}
+
+.app-surface,
+.auth-card,
+.profile-card {
+  border: 1px solid rgb(226 232 240 / 85%);
+  box-shadow: 0 16px 42px rgb(15 23 42 / 7%);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.app-surface:focus-within,
+.auth-card:focus-within {
+  border-color: rgb(103 232 249 / 75%);
+  box-shadow: 0 20px 48px rgb(8 145 178 / 12%);
+}
+
+.auth-input,
+.search-input {
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.auth-input:focus,
+.search-input:focus {
+  box-shadow: 0 0 0 4px rgb(34 211 238 / 13%);
+}
+
+.app-action {
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.app-action:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgb(30 64 175 / 17%);
+}
+
+.board-column,
+.job-column {
+  transition:
+    background-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.board-card,
+.job-card {
+  transition:
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+.board-card:hover,
+.job-card:hover {
+  box-shadow: 0 12px 25px rgb(15 23 42 / 10%);
+}
+
+.site-navbar {
+  box-shadow: 0 4px 18px rgb(30 64 175 / 5%);
+}
+
+.site-mobile-menu {
+  animation: menu-drop 180ms ease-out both;
+  transform-origin: top;
+}
+
+.brand-mark {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.brand-link:hover .brand-mark {
+  transform: rotate(-5deg) scale(1.06);
+  box-shadow: 0 8px 20px rgb(30 64 175 / 24%);
+}
+
+.profile-avatar {
+  box-shadow: 0 0 0 6px rgb(255 255 255 / 18%);
+}
+
+.search-clear {
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    transform 150ms ease;
+}
+
+.search-clear:hover {
+  transform: scale(1.08);
+}
+
+@keyframes app-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes menu-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scaleY(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell *,
+  .app-shell *::before,
+  .app-shell *::after,
+  .auth-page *,
+  .auth-page *::before,
+  .auth-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }

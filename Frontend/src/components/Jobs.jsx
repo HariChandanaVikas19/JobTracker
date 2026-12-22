@@ -1,23 +1,28 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import BaseURL from "../Axios/AxiosInstance";
 import { useDispatch } from "react-redux";
 import { logout } from "../features/auth/authSlice";
 import SearchBar from "./SearchBar";
 import { useDebounce } from "../Hooks/useDebounce";
+import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
+import toast from "react-hot-toast";
+import StatsStrip from "./StatsStrip";
+import JobCard from "./JobCard";
+import EditJobModal from "./EditJobModal";
+import { COLUMNS, COLUMN_BORDERS, EMPTY_COLUMN, STATUS_LABELS } from "../utils/jobStatus";
 
-const STATUS_STYLES = {
-  Applied: "bg-cyan-100 text-cyan-800",
-  Interview: "bg-amber-100 text-amber-800",
-  Offer: "bg-blue-100 text-blue-800",
-  Rejected: "bg-red-100 text-red-700",
-};
+// how many cards a column shows before "Show more"
+const PAGE_SIZE = 5;
 
-const STATUS_LABELS = {
-  Applied: "Applied",
-  Interview: "Interview scheduled",
-  Offer: "Technical round done",
-  Rejected: "Rejected",
+const arrange = (list, layout) => {
+  const byId = new Map(list.map((job) => [job._id, job]));
+  const placed = new Set(Object.values(layout).flat());
+  const rest = list.filter((job) => !placed.has(job._id));
+  const moved = Object.entries(layout).flatMap(([status, ids]) =>
+    ids.filter((id) => byId.has(id)).map((id) => ({ ...byId.get(id), status })),
+  );
+  return [...rest, ...moved];
 };
 
 const Jobs = () => {
@@ -26,11 +31,15 @@ const Jobs = () => {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [editingId, setEditingId] = useState(null);
-  const [draftStatus, setDraftStatus] = useState("");
+  const [editingJob, setEditingJob] = useState(null);
+  const [limits, setLimits] = useState({});
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const debouncedSearch = useDebounce(search, 400);
+  const jobsRef = useRef([]);
+  useEffect(() => {
+    jobsRef.current = jobs;
+  }, [jobs]);
 
   useEffect(() => {
     let ignore = false;
@@ -47,7 +56,7 @@ const Jobs = () => {
           },
         });
         if (ignore) return;
-        setJobs(Array.isArray(res.data) ? res.data : res.data.jobs ?? []);
+        setJobs(Array.isArray(res.data) ? res.data : (res.data.jobs ?? []));
         setError("");
       } catch (err) {
         if (ignore) return;
@@ -67,7 +76,6 @@ const Jobs = () => {
     };
   }, [navigate, dispatch, debouncedSearch, statusFilter]);
 
-  
   const term = debouncedSearch.trim().toLowerCase();
   const visibleJobs = jobs.filter((job) => {
     const matchesSearch =
@@ -78,6 +86,11 @@ const Jobs = () => {
     return matchesSearch && matchesStatus;
   });
 
+  // with a search or filter on, columns show only some cards, so the
+  // positions on screen would not match the saved order
+  const dragLocked = Boolean(statusFilter) || Boolean(term);
+  const filtering = dragLocked;
+
   const removeJob = async (id) => {
     try {
       await BaseURL.delete(`/api/jobs/${id}`);
@@ -87,51 +100,119 @@ const Jobs = () => {
     }
   };
 
-  const startEdit = (job) => {
-    setEditingId(job._id);
-    setDraftStatus(job.status);
+  // called by the edit form after the server saved the changes
+  const handleSaved = (updated) => {
+    setJobs((prev) => {
+      const old = prev.find((j) => j._id === updated._id);
+      // status changed: the server puts the card at the bottom of its new column
+      if (old && old.status !== updated.status) {
+        return [...prev.filter((j) => j._id !== updated._id), updated];
+      }
+      return prev.map((j) => (j._id === updated._id ? updated : j));
+    });
+    setEditingJob(null);
+    toast.success("Application updated");
   };
 
-  const cancelEdit = () => {
-    setEditingId(null);
-    setDraftStatus("");
-  };
+  const closeEditor = useCallback(() => setEditingJob(null), []);
 
-  const saveStatus = async (id) => {
+  const showMore = (column) =>
+    setLimits((prev) => ({ ...prev, [column]: (prev[column] ?? PAGE_SIZE) + PAGE_SIZE }));
+  const showLess = (column) =>
+    setLimits((prev) => ({ ...prev, [column]: PAGE_SIZE }));
+
+  const saveLayout = useCallback(async (layout) => {
+    const before = jobsRef.current;
+    setJobs(arrange(before, layout));
     try {
-      const res = await BaseURL.put(`/api/jobs/${id}`, {
-        status: draftStatus,
-      });
-      setJobs((prev) => prev.map((job) => (job._id === id ? res.data : job)));
-      cancelEdit();
+      const res = await BaseURL.patch("/api/jobs/reorder", { columns: layout });
+      const fresh = new Map(res.data.map((job) => [job._id, job]));
+      setJobs((prev) => prev.map((job) => fresh.get(job._id) ?? job));
+      setError("");
+      return true;
     } catch (err) {
-      setError(err.response?.data?.message || "Could not update the status");
+      setJobs(before);
+      setError(err.response?.data?.message || "Could not move the job");
+      return false;
     }
+  }, []);
+
+  const handleDragEnd = async (result) => {
+    const { destination, source, draggableId } = result;
+    if (!destination) return;
+    if (destination.droppableId === source.droppableId && destination.index === source.index) return;
+
+    const job = jobs.find((j) => j._id === draggableId);
+    if (!job) return;
+
+    const from = source.droppableId;
+    const to = destination.droppableId;
+
+    const lists = {};
+    COLUMNS.forEach((c) => {
+      lists[c] = jobs.filter((j) => j.status === c).map((j) => j._id);
+    });
+
+    const previousLayout = { [from]: [...lists[from]], [to]: [...lists[to]] };
+
+    lists[from].splice(source.index, 1);
+    lists[to].splice(destination.index, 0, draggableId);
+    const nextLayout = { [from]: lists[from], [to]: lists[to] };
+
+    const saved = await saveLayout(nextLayout);
+    if (!saved) return;
+
+    const message =
+      from === to
+        ? `Reordered "${job.company}"`
+        : `Moved "${job.company}" to ${STATUS_LABELS[to]}`;
+
+    toast(
+      (t) => (
+        <span className="flex items-center gap-3 text-sm">
+          {message}
+          <button
+            type="button"
+            onClick={async () => {
+              toast.dismiss(t.id);
+              const undone = await saveLayout(previousLayout);
+              if (undone) toast.success("Move undone");
+            }}
+            className="rounded-md bg-cyan-600 px-2 py-1 text-xs font-semibold text-white hover:bg-blue-600"
+          >
+            Undo
+          </button>
+        </span>
+      ),
+      { duration: 6000 },
+    );
   };
 
   return (
-    <div className="px-4 py-6 sm:px-6 lg:px-8">
+    <div className="app-page px-4 py-6 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl">
         <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold text-blue-700 sm:text-2xl lg:text-3xl">
+            <h1 className="text-xl font-bold text-blue-700 dark:text-cyan-300 sm:text-2xl lg:text-3xl">
               My job applications
             </h1>
             {!loading && (
-              <p className="mt-1 text-sm text-gray-500">
-                {visibleJobs.length}{" "}
-                {visibleJobs.length === 1 ? "application" : "applications"}
+              <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">
+                {visibleJobs.length} {visibleJobs.length === 1 ? "application" : "applications"}
               </p>
             )}
           </div>
 
           <Link
             to="/add-job-form"
-            className="inline-flex items-center justify-center rounded-lg bg-cyan-600 px-5 py-2.5 text-center text-sm font-bold text-white shadow transition hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-cyan-300"
+            className="app-action inline-flex items-center justify-center rounded-lg bg-cyan-600 px-5 py-2.5 text-center text-sm font-bold text-white shadow transition hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-cyan-300"
           >
             + Add job
           </Link>
         </div>
+
+        {/* Stats use ALL jobs, so they hide while a search/filter is on */}
+        {!loading && !filtering && <StatsStrip jobs={jobs} />}
 
         <div className="mb-6 flex w-full flex-col gap-3 sm:flex-row">
           <div className="flex-1">
@@ -141,177 +222,143 @@ const Jobs = () => {
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             aria-label="Filter by status"
-            className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 sm:w-56"
+            className="auth-input rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 sm:w-56"
           >
             <option value="">All statuses</option>
             {Object.entries(STATUS_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
+              <option key={value} value={value}>{label}</option>
             ))}
           </select>
         </div>
 
+        {dragLocked && (
+          <p className="mb-4 text-xs text-gray-500 dark:text-slate-400">
+            Drag and drop is paused while a search or status filter is on. Clear it to move cards.
+          </p>
+        )}
+
         {error && (
-          <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+          <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-900/30 dark:text-red-300">
             {error}
           </p>
         )}
 
         {loading ? (
-          <p className="py-16 text-center text-gray-500">Loading...</p>
+          <p className="py-16 text-center text-gray-500 dark:text-slate-400">Loading...</p>
         ) : visibleJobs.length === 0 ? (
-          <div className="rounded-2xl border-2 border-dashed border-gray-300 bg-white px-4 py-16 text-center">
-            {debouncedSearch.trim() || statusFilter ? (
+          <div className="rounded-2xl border-2 border-dashed border-gray-300 bg-white px-4 py-16 text-center dark:border-slate-600 dark:bg-slate-800">
+            {filtering ? (
               <>
-                <p className="text-base font-medium text-gray-700">
-                  No matching applications
-                </p>
-                <p className="mt-1 text-sm text-gray-500">
-                  Try a different search or status.
-                </p>
+                <p className="text-base font-medium text-gray-700 dark:text-slate-200">No matching applications</p>
+                <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">Try a different search or status.</p>
               </>
             ) : (
               <>
-                <p className="text-base font-medium text-gray-700">
-                  No applications yet
-                </p>
-                <p className="mt-1 text-sm text-gray-500">
-                  Click "Add job" to track your first one.
-                </p>
+                <p className="text-base font-medium text-gray-700 dark:text-slate-200">No applications yet</p>
+                <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">Click "Add job" to track your first one.</p>
               </>
             )}
           </div>
         ) : (
-         
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {visibleJobs.map((job) => (
-              <div
-                key={job._id}
-                className="flex flex-col rounded-2xl bg-white p-4 shadow-md
-                           transition hover:shadow-lg sm:p-5"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h2 className="truncate text-lg font-semibold text-gray-900">
-                      {job.company}
-                    </h2>
-                    <p className="truncate text-sm text-gray-600">{job.role}</p>
-                  </div>
+          <DragDropContext onDragEnd={handleDragEnd}>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {COLUMNS.map((column) => {
+                const columnJobs = visibleJobs.filter((j) => j.status === column);
+                const limit = limits[column] ?? PAGE_SIZE;
+                const shown = columnJobs.slice(0, limit);
+                const hiddenCount = columnJobs.length - shown.length;
+                const empty = EMPTY_COLUMN[column];
 
-                  <button
-                    type="button"
-                    onClick={() => removeJob(job._id)}
-                    aria-label={`Delete ${job.company} application`}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center
-                               rounded-full text-lg text-gray-400 transition
-                               hover:bg-red-50 hover:text-red-600"
-                  >
-                    &times;
-                  </button>
-                </div>
-                {editingId === job._id ? (
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <select
-                      autoFocus
-                      value={draftStatus}
-                      onChange={(e) => setDraftStatus(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") saveStatus(job._id);
-                        if (e.key === "Escape") cancelEdit();
-                      }}
-                      aria-label={`Change status for ${job.company}`}
-                      className="rounded-lg border border-gray-300 bg-white px-2 py-1.5
-                                 text-xs font-medium text-gray-800 focus:outline-none
-                                 focus:ring-2 focus:ring-cyan-300"
-                    >
-                      {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
+                return (
+                  <Droppable droppableId={column} key={column}>
+                    {(dropProvided, dropSnapshot) => (
+                      <div
+                        ref={dropProvided.innerRef}
+                        {...dropProvided.droppableProps}
+                        className={`job-column min-h-[200px] rounded-xl border-t-4 p-3 transition-colors ${
+                          COLUMN_BORDERS[column]
+                        } ${
+                          dropSnapshot.isDraggingOver
+                            ? "bg-cyan-50 dark:bg-cyan-950/40"
+                            : "bg-slate-100 dark:bg-slate-800/60"
+                        }`}
+                      >
+                        <h3 className="mb-3 flex items-center justify-between text-sm font-semibold text-gray-700 dark:text-slate-200">
+                          {STATUS_LABELS[column]}
+                          <span className="rounded-full bg-white px-2 text-xs text-gray-600 dark:bg-slate-700 dark:text-slate-200">
+                            {columnJobs.length}
+                          </span>
+                        </h3>
 
-                    <button
-                      type="button"
-                      onClick={() => saveStatus(job._id)}
-                      className="rounded-lg bg-cyan-600 px-3 py-1.5 text-xs font-semibold
-                                 text-white transition hover:bg-blue-600"
-                    >
-                      Save
-                    </button>
+                        {columnJobs.length === 0 && !dropSnapshot.isDraggingOver && (
+                          <div className="rounded-xl border-2 border-dashed border-slate-300 px-3 py-8 text-center dark:border-slate-600">
+                            <p className="text-2xl" aria-hidden="true">{empty.icon}</p>
+                            <p className="mt-2 text-sm font-medium text-gray-600 dark:text-slate-300">{empty.title}</p>
+                            <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">{empty.hint}</p>
+                          </div>
+                        )}
 
-                    <button
-                      type="button"
-                      onClick={cancelEdit}
-                      className="rounded-lg px-2 py-1.5 text-xs font-medium text-gray-500
-                                 transition hover:bg-gray-100"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  <div className="mt-3 flex items-center gap-2">
-                    <span
-                      className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${
-                        STATUS_STYLES[job.status] || "bg-gray-100 text-gray-700"
-                      }`}
-                    >
-                      {STATUS_LABELS[job.status] || job.status}
-                    </span>
+                        {shown.map((job, index) => (
+                          <Draggable
+                            key={job._id}
+                            draggableId={String(job._id)}
+                            index={index}
+                            isDragDisabled={dragLocked}
+                          >
+                            {(dragProvided, dragSnapshot) => (
+                              <div
+                                ref={dragProvided.innerRef}
+                                {...dragProvided.draggableProps}
+                                {...dragProvided.dragHandleProps}
+                                style={dragProvided.draggableProps.style}
+                                className={`job-card mb-3 flex flex-col rounded-2xl bg-white p-4 shadow-md
+                           transition-shadow hover:shadow-lg dark:bg-slate-800 sm:p-5 ${
+                             dragSnapshot.isDragging ? "shadow-xl ring-2 ring-cyan-300" : ""
+                           }`}
+                              >
+                                <JobCard job={job} onEdit={setEditingJob} onDelete={removeJob} />
+                              </div>
+                            )}
+                          </Draggable>
+                        ))}
+                        {dropProvided.placeholder}
 
-                    <button
-                      type="button"
-                      onClick={() => startEdit(job)}
-                      aria-label={`Edit status for ${job.company}`}
-                      className="rounded-md px-2 py-1 text-xs font-medium text-blue-700
-                                 transition hover:bg-cyan-50"
-                    >
-                      Edit
-                    </button>
-                  </div>
-                )}
-                <dl className="mt-4 space-y-1 text-sm">
-                  <div className="flex gap-2">
-                    <dt className="w-20 shrink-0 text-gray-500">Location</dt>
-                    <dd className="min-w-0 break-words text-gray-800">
-                      <span>📍</span> {job.location || "—"}
-                    </dd>
-                  </div>
-
-                  <div className="flex gap-2">
-                    <dt className="w-20 shrink-0 text-gray-500">Package</dt>
-                    <dd className="min-w-0 break-words text-gray-800">
-                      <span>💰</span> {job.package || "—"}
-                    </dd>
-                  </div>
-                </dl>
-                <div className="mt-4">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                    Skills
-                  </p>
-
-                  {!job.skills || job.skills.length === 0 ? (
-                    <p className="text-sm text-gray-400">No skills added</p>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {job.skills.map((skill) => (
-                        <span
-                          key={skill}
-                          className="rounded-full bg-cyan-100 px-3 py-1
-                                     text-xs font-medium text-blue-700"
-                        >
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+                        {hiddenCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => showMore(column)}
+                            className="w-full rounded-lg py-2 text-sm font-semibold text-blue-700 transition hover:bg-white dark:text-cyan-300 dark:hover:bg-slate-700"
+                          >
+                            Show {Math.min(PAGE_SIZE, hiddenCount)} more ({hiddenCount} hidden)
+                          </button>
+                        )}
+                        {hiddenCount === 0 && columnJobs.length > PAGE_SIZE && (
+                          <button
+                            type="button"
+                            onClick={() => showLess(column)}
+                            className="w-full rounded-lg py-2 text-sm font-medium text-gray-500 transition hover:bg-white dark:text-slate-400 dark:hover:bg-slate-700"
+                          >
+                            Show less
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </Droppable>
+                );
+              })}
+            </div>
+          </DragDropContext>
         )}
       </div>
+
+      {editingJob && (
+        <EditJobModal
+          key={editingJob._id}
+          job={editingJob}
+          onClose={closeEditor}
+          onSaved={handleSaved}
+        />
+      )}
     </div>
   );
 };
